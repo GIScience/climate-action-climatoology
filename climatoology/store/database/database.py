@@ -171,18 +171,22 @@ class BackendDatabase:
             request_ts = datetime.now(tz=UTC)
             if computation_shelf_life is None:  # cache forever
                 cache_epoch = 0
+                cached_until = datetime.max
                 valid_until = datetime.max
             elif computation_shelf_life == timedelta(0):  # don't cache
                 cache_epoch = None
+                cached_until = request_ts
                 valid_until = request_ts
             else:
                 unix_time_zero = datetime.fromtimestamp(0, tz=UTC)
                 cache_epoch = (request_ts - unix_time_zero) // computation_shelf_life
-                valid_until = unix_time_zero + (cache_epoch + 1) * computation_shelf_life
+                cached_until = unix_time_zero + (cache_epoch + 1) * computation_shelf_life
+                valid_until = request_ts + computation_shelf_life
 
             computation = {
                 'correlation_uuid': correlation_uuid,
                 'cache_epoch': cache_epoch,
+                'cached_until': cached_until,
                 'valid_until': valid_until,
                 'requested_params': requested_params,
                 'aoi_geom': aoi.geometry,
@@ -285,7 +289,7 @@ class BackendDatabase:
         )
         if invalidate_cache:
             updated_values['cache_epoch'] = None
-            updated_values['valid_until'] = computation_info.request_ts
+            updated_values['cached_until'] = computation_info.request_ts
 
         artifacts = [artifact.model_dump(mode='json') for artifact in computation_info.artifacts]
         artifact_insert_stmt = insert(ArtifactTable).values(artifacts)
@@ -301,12 +305,18 @@ class BackendDatabase:
             session.commit()
 
     def update_failed_computation(self, correlation_uuid: UUID, failure_message: Optional[str], cache: bool) -> None:
+        """Updates a failed computation with a failure message.
+        If `cache=True` the computation is cached "forever".
+        Use this for unrecoverable failures that should immediately fail on retry.
+        Otherwise, it is not cached at all and a retry will be immediately forwarded to be re-computed.
+        """
         timestamp = datetime.now(tz=UTC)
         computation_update_stmt = (
             update(ComputationTable)
             .where(ComputationTable.correlation_uuid == correlation_uuid)
             .values(
                 cache_epoch=0 if cache else None,
+                cached_until=datetime.max if cache else timestamp,
                 valid_until=datetime.max if cache else timestamp,
                 message=failure_message,
             )

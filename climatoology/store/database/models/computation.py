@@ -34,6 +34,7 @@ class ComputationTable(ClimatoologyTableBase):
     )
     language: Mapped[LanguageAlpha2] = mapped_column(String(2))
     cache_epoch: Mapped[Optional[int]]
+    cached_until: Mapped[datetime] = mapped_column(DbUtcDateTime)
     valid_until: Mapped[datetime] = mapped_column(DbUtcDateTime, index=True)
     params: Mapped[Optional[dict]] = mapped_column(JSON)
     requested_params: Mapped[dict] = mapped_column(JSON)

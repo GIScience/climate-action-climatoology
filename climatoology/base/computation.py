@@ -102,8 +102,12 @@ class ComputationInfo(BaseModel):
         'valid. It can be used in combination with the `deduplication_key` to deduplicate non-expired computations. ',
         examples=[1234],
     )
-    valid_until: UtcDateTime = Field(
+    cached_until: UtcDateTime = Field(
         description='The human readable form of the `cache_epoch`', examples=[datetime.now(tz=UTC)]
+    )
+    valid_until: UtcDateTime = Field(
+        description='The timestamp after which the computation results are considered outdated',
+        examples=[datetime.now(tz=UTC)],
     )
     params: Optional[dict] = Field(
         description='The final parameters used for the computation.',

@@ -59,6 +59,7 @@ def test_run_standalone_computation(
         expected_computation_info.requested_params = ANY
         expected_computation_info.deduplication_key = ANY
         expected_computation_info.cache_epoch = None
+        expected_computation_info.cached_until = datetime.now(tz=UTC)
         expected_computation_info.valid_until = datetime.now(tz=UTC)
 
         computation_info = run_standalone_computation(

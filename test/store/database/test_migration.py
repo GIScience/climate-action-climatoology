@@ -77,8 +77,8 @@ def test_database_migration_values(default_plugin_info_final, alembic_runner, al
 
 def test_database_migrations_non_breaking(alembic_runner, alembic_engine):
     """
-    Assert that database entries that were valid in v7.0.0 are still valid at 'head'. If these entries need to be
-    updated, that indicates breaking changes in the migrations.
+    Assert that database entries that were valid in v7.0.0 of climatoology are still valid at 'head'. If these entries
+    need to be updated, that indicates breaking changes in the migrations.
     """
     alembic_runner.migrate_up_to('head')
 
@@ -125,6 +125,7 @@ def test_database_migrations_non_breaking(alembic_runner, alembic_engine):
     )
     computation_item = {
         'correlation_uuid': computation_uuid,
+        'cached_until': datetime.now(tz=UTC),
         'valid_until': datetime.now(tz=UTC),
         'requested_params': {},
         'aoi_geom': aoi_geom,
