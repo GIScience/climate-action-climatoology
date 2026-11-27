@@ -12,6 +12,11 @@ and this project mostly adheres to [Semantic Versioning](https://semver.org/spec
 - the db column `computation.valid_until` is now named `cached_until` and represents the end of the cache epoch
   ([#339](https://gitlab.heigit.org/climate-action/climatoology/-/work_items/339))
 
+### Fixed
+
+- the version comparison while registering a plugins to the platform if other versions are already present
+  ([#345](https://gitlab.heigit.org/climate-action/climatoology/-/work_items/345))
+
 ### Added
 
 - a db column `computation.valid_until` (see _Changed_) that reflects the validity of the result with respect to the

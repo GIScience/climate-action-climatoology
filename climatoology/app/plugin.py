@@ -12,6 +12,7 @@ from kombu.entity import Exchange, Queue
 from pydantic import BaseModel
 from pydantic_extra_types.language_code import LanguageAlpha2
 from shapely import MultiPolygon
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import climatoology
@@ -121,31 +122,35 @@ def extract_plugin_id(plugin_id_with_suffix: str) -> str:
 
 
 def _version_is_compatible(info: PluginInfoEnriched, db: BackendDatabase, celery: Celery) -> bool:
+    """Retrieves the latest version from the db and checks if the incoming version is compatible."""
     with Session(db.engine) as session:
-        info_query = session.query(PluginInfoTable).filter_by(id=info.id)
-        existing_info = info_query.first()
-    if existing_info:
-        existing_info_version = existing_info.version
-        incoming_info_version = info.version
-        if existing_info_version > incoming_info_version:
+        version_query = (
+            select(PluginInfoTable.version)
+            .where(PluginInfoTable.id == info.id, PluginInfoTable.latest)
+            # There is e.g. one version per language, so we only take the first one
+            .order_by(PluginInfoTable.key)
+            .limit(1)
+        )
+        latest_existing_version = session.execute(version_query).scalar_one_or_none()
+    if latest_existing_version:
+        incoming_version = info.version
+        if latest_existing_version > incoming_version:
             raise VersionMismatchError(
-                f'Refusing to register plugin {info.name} in version {info.version}.'
-                f'A newer version ({existing_info.version}) has previously been registered on the platform. If '
+                f'Refusing to register plugin {info.name} in version {incoming_version}.'
+                f'A newer version ({latest_existing_version}) has previously been registered on the platform. If '
                 f'this is intentional, manually downgrade your platform and be aware of or mitigate the '
-                f'possible sideeffects!'
+                f'possible side-effects!'
             )
-        elif existing_info_version < incoming_info_version:
+        elif latest_existing_version < incoming_version:
             workers = celery.control.inspect().ping() or dict()
             plugins = {extract_plugin_id(k) for k, _ in workers.items()}
             assert info.id not in plugins, (
-                f'Refusing to register plugin {info.name} version {incoming_info_version} because a plugin with a lower version ({existing_info_version}) is already running. Make sure to stop it before upgrading.'
+                f'Refusing to register plugin {info.name} version {incoming_version} because a plugin with a lower version ({latest_existing_version}) is already running. Make sure to stop it before upgrading.'
             )
-            log.info(
-                f'Accepting plugin upgrade for {info.name} from {existing_info_version} to {incoming_info_version}'
-            )
+            log.info(f'Accepting plugin upgrade for {info.name} from {latest_existing_version} to {incoming_version}')
         else:
             log.debug(
-                f'Registering {info.name} version {incoming_info_version} which is the same as the previously registered version ({existing_info_version})'
+                f'Registering {info.name} version {incoming_version} which is the same as the previously registered version ({latest_existing_version})'
             )
     return True
 
