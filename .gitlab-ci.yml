@@ -94,7 +94,7 @@ gateway_trigger_development_pipeline:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
   trigger:
     project: climate-action/api-gateway
-    branch: development
+    branch: main
 
 showcase_trigger_development_pipeline:
   stage: downstream
@@ -102,4 +102,4 @@ showcase_trigger_development_pipeline:
     - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
   trigger:
     project: climate-action/plugins/plugin-showcase
-    branch: development
+    branch: main
